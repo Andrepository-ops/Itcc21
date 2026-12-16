@@ -65,6 +65,10 @@
   #splats b{position:absolute;border-radius:50%;filter:blur(28px);opacity:.35}
   @keyframes spray{from{opacity:0;filter:blur(12px);transform:scale(1.6)}}
   @media (prefers-reduced-motion:reduce){.graffiti i{animation:none}}
+  #splats u{position:absolute;border-radius:50%;background:var(--c);box-shadow:0 0 8px 2px var(--c);
+    opacity:.2;animation:twinkle var(--t) ease-in-out var(--d) infinite alternate}
+  @keyframes twinkle{to{opacity:1;transform:scale(1.6)}}
+  @media (prefers-reduced-motion:reduce){#splats u{animation:none;opacity:.6}}
 </style>
 </head>
 <body>
@@ -104,8 +108,6 @@
   <section id="home" class="hidden">
     <h1>Welcome, <span id="who"></span></h1>
     <div class="graffiti" id="greeting" role="heading" aria-level="2" aria-label="Merry Christmas and a Happy New Year!"></div>
-    <p class="sub">Two-factor verification complete. You're signed in.</p>
-    <div class="stat">✔ Password verified<br>✔ Email OTP verified</div>
     <button id="logout">Sign out</button>
   </section>
 </main>
@@ -145,6 +147,16 @@ const api = async (url, body) => {
   Object.assign(b.style, { background: color, left, top, width: '180px', height: '180px' });
   $('splats').appendChild(b);
 });
+// Sparkling lights
+for (let i = 0; i < 70; i++) {
+  const u = document.createElement('u');
+  const size = 3 + Math.random() * 5 + 'px';
+  Object.assign(u.style, { left: Math.random() * 100 + '%', top: Math.random() * 100 + '%', width: size, height: size });
+  u.style.setProperty('--c', ['#ff3b5c','#2ee66b','#ffd93b','#3bc8ff','#fff'][i % 5]);
+  u.style.setProperty('--t', 0.6 + Math.random() * 1.4 + 's');
+  u.style.setProperty('--d', -Math.random() * 2 + 's');
+  $('splats').appendChild(u);
+}
 $('splats').classList.add('hidden');
 
 // 6 OTP boxes
