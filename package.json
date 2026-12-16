@@ -1,0 +1,16 @@
+{
+  "name": "otp-login-site",
+  "version": "1.0.0",
+  "description": "Login with username/password plus email OTP two-factor authentication",
+  "main": "server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-session": "^1.18.0",
+    "nodemailer": "^6.9.14"
+  }
+}
