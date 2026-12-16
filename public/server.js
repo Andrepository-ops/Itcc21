@@ -77,6 +77,13 @@ const routes = {
   }
 };
 
+// The only other files the browser may download
+const FILES = {
+  '/christmas.js': 'text/javascript; charset=utf-8',
+  '/christmas.jpg': 'image/jpeg',
+  '/music.mp3': 'audio/mpeg'
+};
+
 const json = (res, status, data) => {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
@@ -88,6 +95,12 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && req.url === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(fs.readFileSync(path.join(__dirname, 'index.html')));
+  }
+  if (req.method === 'GET' && Object.hasOwn(FILES, req.url)) {
+    const file = path.join(__dirname, req.url);
+    if (!fs.existsSync(file)) return json(res, 404, {});
+    res.writeHead(200, { 'Content-Type': FILES[req.url] });
+    return res.end(fs.readFileSync(file));
   }
   if (req.method === 'GET' && req.url === '/api/me') {
     return s?.verified ? json(res, 200, { username: USERNAME }) : json(res, 401, {});
