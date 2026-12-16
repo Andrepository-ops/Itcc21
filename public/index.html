@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Secure Access</title>
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&family=Rubik+Spray+Paint&display=swap" rel="stylesheet">
 <style>
   :root{
     --bg:#0b1220; --card:#111a2e; --line:#223152; --text:#e8eefc; --muted:#8fa0c4;
@@ -39,9 +40,35 @@
   .hidden{display:none}
   .stat{margin-top:18px;padding:14px;border:1px dashed var(--line);border-radius:10px;
         font-size:14px;color:var(--muted);line-height:1.6}
+
+  /* Holiday wall, shown only after login */
+  body.signed-in{
+    background-color:#1c1a24;color:#fff;
+    background-image:
+      linear-gradient(#0006 2px,transparent 2px),
+      linear-gradient(90deg,#0004 2px,transparent 2px);
+    background-size:100% 36px,88px 100%;
+  }
+  body.signed-in .card{max-width:760px;background:none;border:0;box-shadow:none;text-align:center;padding:12px;position:relative}
+  body.signed-in .badge{display:none}
+  #home h1{font:400 20px "Permanent Marker",cursive}
+  #home .sub{color:#c9c5d6}
+  #home .stat{color:#c9c5d6;border-color:#ffffff40}
+  #home button{max-width:220px}
+  .graffiti{margin:24px 0 32px;font-family:"Rubik Spray Paint","Permanent Marker",Impact,cursive;
+    font-size:clamp(44px,11vw,92px);line-height:1.1;transform:rotate(-4deg)}
+  .graffiti span{display:block}
+  .graffiti i{display:inline-block;font-style:normal;color:var(--c);
+    text-shadow:3px 3px 0 #000,0 0 18px var(--c);animation:spray .5s both;animation-delay:var(--d)}
+  .graffiti .word{display:inline-block;white-space:nowrap}
+  #splats{position:fixed;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+  #splats b{position:absolute;border-radius:50%;filter:blur(28px);opacity:.35}
+  @keyframes spray{from{opacity:0;filter:blur(12px);transform:scale(1.6)}}
+  @media (prefers-reduced-motion:reduce){.graffiti i{animation:none}}
 </style>
 </head>
 <body>
+<div id="splats" aria-hidden="true"></div>
 <main class="card">
   <div class="badge" aria-hidden="true">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
@@ -76,6 +103,7 @@
   <!-- Step 3 -->
   <section id="home" class="hidden">
     <h1>Welcome, <span id="who"></span></h1>
+    <div class="graffiti" id="greeting" role="heading" aria-level="2" aria-label="Merry Christmas and a Happy New Year!"></div>
     <p class="sub">Two-factor verification complete. You're signed in.</p>
     <div class="stat">✔ Password verified<br>✔ Email OTP verified</div>
     <button id="logout">Sign out</button>
@@ -84,13 +112,40 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const show = (id) => ['loginForm','otpForm','home'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+const show = (id) => {
+  ['loginForm','otpForm','home'].forEach(x => $(x).classList.toggle('hidden', x !== id));
+  document.body.classList.toggle('signed-in', id === 'home');
+  $('splats').classList.toggle('hidden', id !== 'home');
+  if (id === 'home') paintGreeting();
+};
+
+// Graffiti greeting: one color per letter
+const COLORS = ['#ff3b5c','#2ee66b','#ffd93b','#3bc8ff','#ff6bf0','#ff9a2e'];
+function paintGreeting() {
+  let n = 0;
+  $('greeting').innerHTML = ['Merry Christmas', 'and a', 'Happy New Year!'].map(line =>
+    '<span aria-hidden="true">' + line.split(' ').map(word =>
+      '<span class="word" style="display:inline-block">' + [...word].map(ch =>
+        `<i style="--c:${COLORS[n % COLORS.length]};--d:${n++ * 0.06}s">${ch}</i>`
+      ).join('') + '</span>'
+    ).join(' ') + '</span>'
+  ).join('');
+}
 const api = async (url, body) => {
   const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{}) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Something went wrong.');
   return j;
 };
+
+// Paint splats on the wall
+['#ff3b5c 8% 12%','#2ee66b 78% 8%','#3bc8ff 4% 68%','#ff6bf0 82% 62%','#ffd93b 42% 82%'].forEach(v => {
+  const [color, left, top] = v.split(' ');
+  const b = document.createElement('b');
+  Object.assign(b.style, { background: color, left, top, width: '180px', height: '180px' });
+  $('splats').appendChild(b);
+});
+$('splats').classList.add('hidden');
 
 // 6 OTP boxes
 const boxes = [];
