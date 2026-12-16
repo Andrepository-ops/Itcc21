@@ -26,7 +26,7 @@ const MAX_OTP_ATTEMPTS = 5;
 const MAX_LOGIN_FAILS = 5;
 const LOCK_MS = 5 * 60 * 1000;
 
-const smtpReady = Boolean(OTP_EMAIL && (RESEND_API_KEY || (SMTP_HOST && SMTP_USER && SMTP_PASS)));
+const smtpReady = Boolean(RESEND_API_KEY || (SMTP_HOST && SMTP_USER && SMTP_PASS));
 const transporter = (!RESEND_API_KEY && smtpReady)
   ? nodemailer.createTransport({
       host: SMTP_HOST,
@@ -35,6 +35,15 @@ const transporter = (!RESEND_API_KEY && smtpReady)
       auth: { user: SMTP_USER, pass: SMTP_PASS },
     })
   : null;
+
+const sendLog = new Map(); // ip -> timestamps
+const SEND_LIMIT = 5, SEND_WINDOW_MS = 15 * 60 * 1000;
+function sendAllowed(ip) {
+  const now = Date.now();
+  const arr = (sendLog.get(ip) || []).filter((t) => now - t < SEND_WINDOW_MS);
+  if (arr.length >= SEND_LIMIT) { sendLog.set(ip, arr); return false; }
+  arr.push(now); sendLog.set(ip, arr); return true;
+}
 
 const safeEqual = (a, b) => {
   const ha = crypto.createHash('sha256').update(String(a)).digest();
@@ -61,13 +70,14 @@ async function sendOtp(req) {
     sentAt: Date.now(),
   };
 
-  if (RESEND_API_KEY && OTP_EMAIL) {
+  const to = req.session.email;
+  if (RESEND_API_KEY) {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: RESEND_FROM,
-        to: [OTP_EMAIL],
+        to: [to],
         subject: 'Your verification code',
         text: `Your one-time code is ${code}. It expires in 5 minutes. If you did not try to sign in, ignore this email.`,
       }),
@@ -76,7 +86,7 @@ async function sendOtp(req) {
   } else if (transporter) {
     await transporter.sendMail({
       from: SMTP_FROM || SMTP_USER,
-      to: OTP_EMAIL,
+      to,
       subject: 'Your verification code',
       text: `Your one-time code is ${code}. It expires in 5 minutes. If you did not try to sign in, ignore this email.`,
       html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:auto">
@@ -109,7 +119,7 @@ app.post('/api/login', async (req, res) => {
   if (s.lockedUntil && s.lockedUntil > Date.now()) {
     return res.status(429).json({ error: 'Too many attempts. Try again in a few minutes.' });
   }
-  const { username = '', password = '' } = req.body || {};
+  const { username = '', password = '', email = '' } = req.body || {};
   const ok = safeEqual(username, APP_USERNAME) & safeEqual(password, APP_PASSWORD);
   if (!ok) {
     s.fails = (s.fails || 0) + 1;
@@ -120,11 +130,19 @@ app.post('/api/login', async (req, res) => {
     return res.status(401).json({ error: 'Invalid username or password.' });
   }
   s.fails = 0;
+  const addr = String(email).trim().toLowerCase();
+  if (addr.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addr)) {
+    return res.status(400).json({ error: 'Enter a valid email address.' });
+  }
+  if (!sendAllowed(req.ip)) {
+    return res.status(429).json({ error: 'Too many codes requested. Try again in 15 minutes.' });
+  }
+  s.email = addr;
   s.pending = true; // password OK, awaiting OTP
   s.authed = false;
   try {
     await sendOtp(req);
-    res.json({ step: 'otp', sentTo: maskEmail(OTP_EMAIL), dev: !smtpReady });
+    res.json({ step: 'otp', sentTo: maskEmail(s.email), dev: !smtpReady });
   } catch (err) {
     console.error('Email send failed:', err.message);
     s.pending = false;
@@ -165,6 +183,9 @@ app.post('/api/resend', async (req, res) => {
   if (s.otp && Date.now() - s.otp.sentAt < RESEND_COOLDOWN_MS) {
     return res.status(429).json({ error: 'Please wait before requesting another code.' });
   }
+  if (!sendAllowed(req.ip)) {
+    return res.status(429).json({ error: 'Too many codes requested. Try again in 15 minutes.' });
+  }
   try {
     await sendOtp(req);
     res.json({ ok: true });
@@ -187,5 +208,5 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
-  console.log(smtpReady ? `OTP emails go to ${maskEmail(OTP_EMAIL)}` : 'SMTP not configured: OTP codes print in this console.');
+  console.log(smtpReady ? `OTP emails are sent to the address entered at login` : 'SMTP not configured: OTP codes print in this console.');
 });

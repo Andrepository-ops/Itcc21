@@ -55,6 +55,8 @@
     <input id="u" name="username" autocomplete="username" required autofocus>
     <label for="p">Password</label>
     <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <label for="em">Email for the verification code</label>
+    <input id="em" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
     <div class="err" id="e1" role="alert"></div>
     <button id="b1">Continue</button>
   </form>
@@ -117,7 +119,7 @@ const code = () => boxes.map(b => b.value).join('');
 $('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault(); $('e1').textContent = ''; $('b1').disabled = true;
   try {
-    const r = await api('/api/login', { username: $('u').value.trim(), password: $('p').value });
+    const r = await api('/api/login', { username: $('u').value.trim(), password: $('p').value, email: $('em').value.trim() });
     $('otpSub').textContent = r.dev
       ? 'Email is not configured on the server, so the code is printed in the server console.'
       : 'We sent a 6-digit code to ' + r.sentTo + '.';
